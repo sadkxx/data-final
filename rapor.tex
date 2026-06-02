@@ -1,0 +1,469 @@
+\documentclass[12pt,a4paper]{article}
+
+% -------------------- Paketler --------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[turkish]{babel}
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{enumitem}
+
+% -------------------- Sayfa Ayarları --------------------
+\geometry{left=2.5cm, right=2.5cm, top=2.5cm, bottom=2.5cm}
+\onehalfspacing
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\itshape}{\thesubsubsection.}{0.5em}{}
+
+\newcommand{\figplaceholder}[2]{%
+\begin{figure}[H]
+\centering
+\IfFileExists{#1}{%
+\includegraphics[width=0.88\textwidth]{#1}%
+}{%
+\fbox{\parbox{0.82\textwidth}{\centering\vspace{1em}\textbf{Görsel dosyası bulunamadı:} #1\\#2\\\vspace{1em}}}%
+}
+\caption{#2}
+\end{figure}
+}
+
+% -------------------- Başlık Bilgileri --------------------
+\title{\textbf{Müşteri Segmentasyonu ve Birliktelik Kuralları ile Perakende Satış Verisi Analizi}\\
+\large BLM308 Veri Madenciliği Final Projesi}
+
+\author{%
+\textbf{Sadık Aydın}\\
+Öğrenci No: \textbf{222333111}\\
+Ders: \textbf{BLM308 Veri Madenciliği}\\
+Öğretim Elemanı: \textbf{Dr. Mehmet Fatih Yüce}\\
+Bahar 2026
+}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Çalışma Türü} & Bireysel proje \\
+\textbf{Konu} & Perakende sektör vaka çalışması / uçtan uca veri madenciliği pipeline'ı \\
+\textbf{Kullanılan Veri Seti} & Online Retail II \\
+\textbf{Kullanılan Yöntemler} & KMeans, Apriori, Decision Tree, Random Forest, KNN \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{1em}
+\textbf{Talep Edilen Bonuslar:}
+\begin{itemize}
+    \item LaTeX rapor kaynağı ve derlenmiş PDF teslimi.
+    \item Proje GitHub deposu ile teslim edilirse ayrıca GitHub bonusu talep edilecektir.
+\end{itemize}
+
+\newpage
+\tableofcontents
+\newpage
+
+% =====================================================
+\section*{Özet}
+\addcontentsline{toc}{section}{Özet}
+
+Bu projede Online Retail II veri seti kullanılarak perakende müşterilerinin satın alma davranışları veri madenciliği yöntemleriyle analiz edilmiştir. Çalışmanın temel amacı, müşterileri benzer alışveriş davranışlarına göre segmentlere ayırmak ve bu segmentlerde ürün birlikteliklerinin farklılaşıp farklılaşmadığını incelemektir. Proje, CRISP-DM yaklaşımına uygun biçimde problem tanımı, veri anlayışı, veri hazırlığı, modelleme, değerlendirme ve iş değeri adımları üzerinden yürütülmüştür.
+
+Çalışmada öncelikle veri seti temizlenmiş; eksik müşteri bilgileri, iptal faturaları, negatif miktarlar ve geçersiz fiyat değerleri analiz dışı bırakılmıştır. Daha sonra müşteri bazında Recency, Frequency, Monetary, TotalQuantity ve UniqueProducts değişkenleri oluşturulmuştur. Bu değişkenler kullanılarak KMeans algoritması ile dört müşteri segmenti elde edilmiştir. Ek olarak, KMeans sonucu oluşan segment etiketleri hedef değişken olarak kullanılarak Decision Tree, Random Forest ve KNN sınıflandırıcıları 10-fold cross validation ile karşılaştırılmıştır. Son aşamada Apriori algoritması ile genel ve segment bazlı ürün birliktelik kuralları çıkarılmıştır.
+
+Elde edilen sonuçlara göre müşteriler alışveriş sıklığı, parasal değer, ürün hacmi ve son alışveriş zamanı açısından anlamlı segmentlere ayrılabilmektedir. Ayrıca segment bazlı Apriori analizi, farklı müşteri gruplarında ürün birlikteliklerinin değişebildiğini göstermektedir. Bu çalışma, perakende işletmelerinde müşteri ilişkileri yönetimi, kampanya planlama, çapraz satış ve ürün öneri sistemleri için veri madenciliği yöntemlerinin uygulanabilirliğini ortaya koymaktadır.
+
+\textbf{Anahtar Kelimeler:} Veri madenciliği, CRISP-DM, müşteri segmentasyonu, KMeans, Apriori, market sepeti analizi, sınıflandırma, Online Retail II.
+
+% =====================================================
+\section{Giriş ve Problem Tanımı}
+
+Perakende sektöründe işletmeler her gün çok sayıda satış işlemi üretmektedir. Bu işlemler yalnızca geçmiş satışların kaydı olarak değil, aynı zamanda müşteri davranışlarını anlamak için önemli bir veri kaynağıdır. Hangi müşterilerin daha değerli olduğu, hangi müşterilerin pasifleştiği, hangi ürünlerin birlikte satın alındığı ve farklı müşteri gruplarının alışveriş alışkanlıklarının değişip değişmediği gibi sorular veri madenciliği yöntemleriyle analiz edilebilir.
+
+Bu çalışmada çevrim içi perakende satış verisi üzerinden müşteri segmentasyonu ve birliktelik kuralı analizi yapılmıştır. Temel araştırma sorusu şu şekilde belirlenmiştir:
+
+\begin{quote}
+\textit{Müşteriler satın alma davranışlarına göre anlamlı segmentlere ayrılabilir mi ve bu segmentler arasında ürün birliktelik kuralları farklılık gösterir mi?}
+\end{quote}
+
+Bu soru doğrultusunda çalışma üç ana modelleme adımından oluşmaktadır. İlk olarak müşteriler KMeans algoritması ile benzer alışveriş davranışlarına göre segmentlere ayrılmıştır. İkinci olarak, oluşan segmentler hedef değişken kabul edilerek üç farklı sınıflandırıcı model karşılaştırılmıştır. Üçüncü olarak Apriori algoritmasıyla ürün birliktelikleri hem genel veri setinde hem de müşteri segmentleri özelinde incelenmiştir.
+
+Bu proje, BLM308 Veri Madenciliği final proje yönergesinde belirtilen CRISP-DM yaklaşımı temel alınarak hazırlanmıştır. Bu kapsamda problem tanımı, veri hazırlığı, modelleme, değerlendirme ve iş değeri aşamaları uçtan uca ele alınmıştır.
+
+% =====================================================
+\section{Veri Seti ve Ön İşleme}
+
+\subsection{Veri Seti}
+
+Çalışmada Online Retail II veri seti kullanılmıştır. Veri seti, çevrim içi bir perakende işletmesine ait satış işlemlerini içermektedir. Her satır bir fatura içindeki ürün hareketini temsil etmektedir. Bu nedenle aynı fatura numarasına sahip birden fazla satır bulunabilmektedir.
+
+Veri setinde ilk yükleme sonucunda \textbf{1.067.371 satır} ve \textbf{8 sütun} bulunmaktadır. Temel değişkenler Tablo~\ref{tab:degiskenler} üzerinde gösterilmiştir.
+
+\begin{table}[H]
+\centering
+\caption{Veri setindeki temel değişkenler}
+\label{tab:degiskenler}
+\begin{tabular}{ll}
+\toprule
+\textbf{Değişken} & \textbf{Açıklama} \\
+\midrule
+Invoice & Fatura numarası \\
+StockCode & Ürün kodu \\
+Description & Ürün açıklaması \\
+Quantity & Satın alınan ürün miktarı \\
+InvoiceDate & İşlem tarihi \\
+UnitPrice & Ürün birim fiyatı \\
+CustomerID & Müşteri numarası \\
+Country & Ülke bilgisi \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Veri Temizleme}
+
+Ham veri doğrudan modelleme için uygun değildir. Özellikle iptal edilmiş işlemler, eksik müşteri numaraları, negatif miktarlar ve geçersiz fiyat değerleri müşteri davranışı analizini bozabilir. Bu nedenle modelleme öncesinde aşağıdaki veri temizleme adımları uygulanmıştır:
+
+\begin{itemize}
+    \item CustomerID, InvoiceDate ve Description değeri eksik olan kayıtlar çıkarılmıştır.
+    \item Quantity değeri 0 veya negatif olan satırlar çıkarılmıştır.
+    \item UnitPrice değeri 0 veya negatif olan satırlar çıkarılmıştır.
+    \item Fatura numarası C ile başlayan iptal işlemleri veri setinden çıkarılmıştır.
+    \item Her satır için toplam tutarı göstermek amacıyla TotalPrice değişkeni oluşturulmuştur.
+\end{itemize}
+
+Toplam tutar aşağıdaki şekilde hesaplanmıştır:
+
+\begin{equation}
+TotalPrice = Quantity \times UnitPrice
+\end{equation}
+
+Temizleme işlemi sonucunda veri setinde \textbf{805.549 satır} kalmıştır. Temizlenmiş veri setinde \textbf{5.878 farklı müşteri}, \textbf{4.631 farklı ürün} ve \textbf{36.969 farklı fatura/sepet} bulunmaktadır.
+
+\begin{table}[H]
+\centering
+\caption{Temizleme sonrası veri seti özeti}
+\label{tab:veri_ozet}
+\begin{tabular}{lr}
+\toprule
+\textbf{Bilgi} & \textbf{Değer} \\
+\midrule
+Ham veri satır sayısı & 1.067.371 \\
+Temiz veri satır sayısı & 805.549 \\
+Farklı müşteri sayısı & 5.878 \\
+Farklı ürün sayısı & 4.631 \\
+Farklı fatura/sepet sayısı & 36.969 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================
+\section{Özellik Çıkarımı}
+
+Ham veri işlem bazlı olduğu için müşteri segmentasyonu doğrudan satır seviyesinde yapılamaz. Bu nedenle veri müşteri bazlı özet tabloya dönüştürülmüştür. Her müşteri için alışveriş davranışını temsil eden beş temel değişken oluşturulmuştur.
+
+\begin{table}[H]
+\centering
+\caption{Müşteri segmentasyonu için oluşturulan özellikler}
+\label{tab:ozellikler}
+\begin{tabular}{ll}
+\toprule
+\textbf{Özellik} & \textbf{Açıklama} \\
+\midrule
+Recency & Müşterinin son alışverişinden bu yana geçen gün sayısı \\
+Frequency & Müşterinin toplam benzersiz fatura sayısı \\
+Monetary & Müşterinin toplam harcama tutarı \\
+TotalQuantity & Müşterinin toplam satın aldığı ürün miktarı \\
+UniqueProducts & Müşterinin satın aldığı benzersiz ürün sayısı \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Recency değişkeni, veri setindeki son işlem tarihi referans alınarak hesaplanmıştır. Frequency müşterinin kaç farklı faturada alışveriş yaptığını, Monetary müşterinin toplam harcamasını, TotalQuantity toplam ürün miktarını ve UniqueProducts ürün çeşitliliğini göstermektedir.
+
+KMeans ve KNN gibi uzaklık temelli algoritmalarda değişkenlerin ölçeği önemlidir. Bu nedenle Frequency, Monetary, TotalQuantity ve UniqueProducts değişkenlerine log dönüşümü uygulanmış, ardından tüm özellikler standartlaştırılmıştır.
+
+\begin{equation}
+X_{log} = \log(1 + X)
+\end{equation}
+
+Bu işlem, yüksek değerli uç gözlemlerin etkisini azaltmak ve değişkenleri karşılaştırılabilir hale getirmek için uygulanmıştır.
+
+% =====================================================
+\section{Modelleme}
+
+\subsection{KMeans ile Müşteri Segmentasyonu}
+
+Müşteri segmentasyonu için gözetimsiz öğrenme yöntemlerinden KMeans algoritması kullanılmıştır. KMeans algoritması, gözlemleri belirlenen küme sayısı kadar gruba ayırır ve her gözlemi en yakın küme merkezine atar.
+
+Farklı küme sayıları denenmiş ve silhouette score ile elbow yöntemi birlikte değerlendirilmiştir. Silhouette skoruna göre k=2 daha yüksek görünse de, iki segment iş yorumu açısından fazla genel kalmaktadır. Bu nedenle daha anlamlı müşteri profilleri oluşturmak amacıyla \textbf{k=4} seçilmiştir. Bu tercih, yalnızca metrik değerlerine değil, iş açısından yorumlanabilir segmentler elde etme amacına da dayanmaktadır.
+
+\figplaceholder{kmeansksecimi.png}{KMeans için küme sayısı incelemesi}
+
+Seçilen k=4 değeri ile müşteriler dört segmente ayrılmıştır. Segmentler yalnızca KMeans'in verdiği sayısal etiketlere göre değil; segmentlerin ortalama Frequency, Monetary, TotalQuantity, UniqueProducts ve Recency değerleri incelenerek iş anlamı taşıyan isimlerle yorumlanmıştır.
+
+\begin{table}[H]
+\centering
+\caption{Segmentlerin ortalama müşteri özellikleri}
+\label{tab:segment_ortalama}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Segment} & \textbf{Frekans} & \textbf{Parasal} & \textbf{Miktar} & \textbf{Ürün} & \textbf{Recency} \\
+\midrule
+En Değerli Sadık Müşteriler    & 19.44 & 11255.43 & 6796.53 & 219.06 &  46.18 \\
+Pasif / Kaybedilmiş Müşteriler &  1.46 &   381.02 &  194.17 &  21.38 & 505.59 \\
+Orta Değerli Aktif Müşteriler  &  4.57 &  1564.94 &  983.25 &  78.67 & 141.03 \\
+Düşük Hacimli Müşteriler       &  1.80 &   417.14 &  219.57 &  21.44 & 108.92 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+En Değerli Sadık Müşteriler segmenti yüksek alışveriş sıklığı, yüksek parasal değer, yüksek ürün hacmi ve düşük Recency değeriyle öne çıkmaktadır. Pasif / Kaybedilmiş Müşteriler segmentinde Recency değeri çok yüksektir; bu müşteriler uzun süredir alışveriş yapmamıştır. Orta Değerli Aktif Müşteriler orta seviyede alışveriş yapan ve hâlâ aktif kabul edilebilecek bir gruptur. Düşük Hacimli Müşteriler ise düşük harcama ve düşük ürün çeşitliliğine sahip, ancak Pasif segment kadar uzun süredir kaybedilmemiş müşteri grubudur.
+
+\figplaceholder{segmentdagilimi.png}{Müşteri segmentlerinin dağılımı}
+
+\subsection{Segment Etiketlerinin Sınıflandırılması}
+
+Proje yönergesinde bireysel çalışma için üç sınıflandırıcı karşılaştırması istendiğinden, KMeans sonucunda elde edilen segment etiketleri hedef değişken olarak kullanılmıştır. Amaç, yeni bir müşterinin alışveriş davranışı özelliklerine göre hangi segmente ait olabileceğini tahmin etmektir.
+
+Bu sınıflandırma deneyi, KMeans modelinin bağımsız bir doğrulaması olarak değerlendirilmemelidir. Deneyin amacı, elde edilen segmentlerin müşteri davranış değişkenleri üzerinden ne kadar ayırt edilebilir olduğunu incelemek ve yeni müşterilerin mevcut segment yapısına atanması için pratik bir sınıflandırma modeli oluşturmaktır. Bu nedenle sınıflandırma doğruluğu, modelin gerçek dünya etiketleri üzerindeki bağımsız genelleme gücünden çok, oluşturulan segmentlerin davranışsal ayrıştırılabilirliğini göstermektedir.
+
+Bu aşamada üç farklı sınıflandırıcı karşılaştırılmıştır:
+\begin{itemize}
+    \item Decision Tree
+    \item Random Forest
+    \item K-Nearest Neighbors (KNN)
+\end{itemize}
+
+Modeller, aynı özellik seti üzerinde 10-fold stratified cross validation ile değerlendirilmiştir. Değerlendirme metrikleri olarak Accuracy, Macro Precision, Macro Recall ve Macro F1-score kullanılmıştır.
+
+\subsection{Apriori ile Birliktelik Kuralı Analizi}
+
+Müşteri segmentasyonuna ek olarak ürünler arasındaki birlikte satın alınma ilişkilerini incelemek için Apriori algoritması kullanılmıştır. Apriori, sık birlikte görülen ürün kümelerini bulur ve bu ürünler arasında ``eğer X alınırsa Y de alınır'' biçiminde kurallar üretir.
+
+Birliktelik kurallarında üç temel metrik kullanılmıştır:
+\begin{itemize}
+    \item \textbf{Support:} Ürün kombinasyonunun tüm sepetlerde ne kadar sık görüldüğünü gösterir.
+    \item \textbf{Confidence:} Öncül ürün alındığında sonuç ürünün alınma olasılığını gösterir.
+    \item \textbf{Lift:} İki ürün arasındaki ilişkinin rastlantısal beklentiye göre ne kadar güçlü olduğunu gösterir.
+\end{itemize}
+
+\begin{equation}
+Support(A \rightarrow B) = P(A \cap B)
+\end{equation}
+
+\begin{equation}
+Confidence(A \rightarrow B) = \frac{Support(A \cap B)}{Support(A)}
+\end{equation}
+
+\begin{equation}
+Lift(A \rightarrow B) = \frac{Confidence(A \rightarrow B)}{Support(B)}
+\end{equation}
+
+Apriori analizi için her fatura bir sepet olarak kabul edilmiştir. Veri setinde 4.631 farklı ürün bulunduğu için hesaplama maliyetini azaltmak ve daha yorumlanabilir sonuçlar elde etmek amacıyla en sık görülen 50 ürün seçilmiştir. En sık görülen 50 ürün, ürün satırlarının \textbf{\%10.92}'sini temsil etmektedir. Ancak bu ürünlerden en az birini içeren sepet sayısı \textbf{26.275} olup, toplam 36.969 sepetin \textbf{\%71.07}'sine karşılık gelmektedir. Bu nedenle top 50 ürün seçimi tüm ürün satırlarını temsil etmek için değil; sık görülen ve yorumlanabilir sepet davranışlarını analiz etmek için yapılmıştır.
+
+Apriori eşik değerleri için farklı support ve confidence kombinasyonları denenmiştir. \texttt{min\_support=0.01} ve \texttt{min\_confidence=0.3} değerleri 144 kural üretirken, bu sayı yorumlama açısından fazla geniştir. \texttt{min\_support=0.03} ve \texttt{min\_confidence=0.3} değerleri yalnızca 7 kural üretmiştir. \texttt{min\_support=0.05} seviyesinde ise hiç kural üretilememiştir. Bu nedenle çalışmada \texttt{min\_support=0.02} ve \texttt{min\_confidence=0.3} değerleri tercih edilmiştir. Bu eşik değerleri genel analizde 49 kural üretmiş ve hem yeterli sayıda hem de yorumlanabilir düzeyde birliktelik kuralı elde edilmesini sağlamıştır.
+
+% =====================================================
+\section{Değerlendirme ve Bulgular}
+
+\subsection{Segmentasyon Bulguları}
+
+KMeans sonucunda oluşan segmentler müşteri davranışları açısından anlamlı şekilde ayrışmaktadır. En Değerli Sadık Müşteriler segmenti yüksek alışveriş sıklığı, yüksek parasal değer ve geniş ürün çeşitliliğiyle öne çıkmaktadır. Bu grup işletme açısından korunması gereken en değerli müşteri grubudur.
+
+Orta Değerli Aktif Müşteriler düzenli alışveriş yapan ancak en değerli grup kadar yüksek harcama düzeyine ulaşmamış müşterilerden oluşmaktadır. Bu grup çapraz satış ve kampanya stratejileriyle daha değerli hale getirilebilir.
+
+Pasif / Kaybedilmiş Müşteriler segmenti yüksek Recency değeriyle dikkat çekmektedir. Bu müşteriler uzun süredir alışveriş yapmadığı için geri kazanım kampanyaları açısından incelenebilir. Düşük Hacimli Müşteriler ise yakın dönemde alışveriş yapmış olsa da alışveriş sıklığı ve sepet hacmi düşük olan müşteri grubudur.
+
+\subsection{Sınıflandırıcı Model Sonuçları}
+
+KMeans ile elde edilen segment etiketleri hedef değişken kabul edilerek üç sınıflandırıcı model karşılaştırılmıştır. Sonuçlar Tablo~\ref{tab:siniflandirici} üzerinde verilmiştir.
+
+\begin{table}[H]
+\centering
+\caption{Sınıflandırıcı modellerin 10-fold stratified cross validation sonuçları}
+\label{tab:siniflandirici}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-score} \\
+\midrule
+Decision Tree  & 0.9496 & 0.9521 & 0.9511 & 0.9516 \\
+Random Forest  & 0.9678 & 0.9679 & 0.9702 & 0.9690 \\
+KNN            & 0.9702 & 0.9702 & 0.9711 & 0.9706 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sonuçlara göre en yüksek Accuracy ve Macro F1-score değerleri KNN modeliyle elde edilmiştir. Random Forest modeli de KNN'e çok yakın performans göstermiştir. Decision Tree modeli diğer iki modele göre daha düşük performans vermesine rağmen yorumlanabilirlik açısından avantajlıdır.
+
+Bu yüksek metrik değerleri, KMeans ile elde edilen segmentlerin kullanılan müşteri davranış özellikleri üzerinden ayırt edilebilir olduğunu göstermektedir. Ancak bu sonuç, gerçek dünyada bağımsız etiketler üzerinde genelleme başarısı olarak değil, oluşturulan segmentlerin davranışsal ayrışabilirliğini gösteren yardımcı bir analiz olarak değerlendirilmelidir.
+
+\figplaceholder{knnconfusionmatrix.png}{KNN modeli için confusion matrix}
+
+Confusion matrix incelendiğinde KNN modelinin çoğu segmenti başarılı şekilde ayırdığı görülmektedir. Hataların daha çok davranış profili birbirine yakın olan segmentler arasında oluşması beklenmektedir. Bu durum, müşteri segmentlerinin keskin sınıflar değil, davranışsal benzerliklere dayalı gruplar olduğunu göstermektedir.
+
+\subsection{Genel Apriori Bulguları}
+
+Genel veri seti üzerinde Apriori algoritması ile elde edilen en güçlü kurallardan bazıları Tablo~\ref{tab:apriori_genel} üzerinde verilmiştir.
+
+\begin{table}[H]
+\centering
+\caption{Genel veri setinde elde edilen örnek Apriori kuralları}
+\label{tab:apriori_genel}
+\small
+\begin{tabular}{p{4.5cm}p{4.2cm}ccc}
+\toprule
+\textbf{Öncül Ürün} & \textbf{Sonuç Ürün} & \textbf{Sup.} & \textbf{Conf.} & \textbf{Lift} \\
+\midrule
+STRAWBERRY CERAMIC TRINKET BOX & SWEETHEART CERAMIC TRINKET BOX & 0.0311 & 0.4494 & 10.0836 \\
+SWEETHEART CERAMIC TRINKET BOX & STRAWBERRY CERAMIC TRINKET BOX & 0.0311 & 0.6977 & 10.0836 \\
+COOK WITH WINE METAL SIGN & GIN + TONIC DIET METAL SIGN & 0.0220 & 0.4710 & 8.9358 \\
+GIN + TONIC DIET METAL SIGN & COOK WITH WINE METAL SIGN & 0.0220 & 0.4166 & 8.9358 \\
+WOODEN PICTURE FRAME WHITE FINISH & WOODEN FRAME ANTIQUE WHITE & 0.0378 & 0.5989 & 8.8756 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bu kurallar incelendiğinde benzer ürün grupları arasında güçlü birliktelikler olduğu görülmektedir. Örneğin seramik trinket box ürünleri, metal sign ürünleri ve ahşap çerçeve ürünleri arasında güçlü ilişkiler oluşmuştur. Lift değerlerinin 1'in oldukça üzerinde olması, bu ürünlerin birlikte görülme olasılığının rastlantısal beklentiden yüksek olduğunu göstermektedir.
+
+Ancak kurallar yorumlanırken yalnızca lift değerine bakmak yeterli değildir. Support değeri düşük olan kurallar az sayıda sepete dayandığı için genellenebilirlik açısından dikkatli yorumlanmalıdır. Bu nedenle bu çalışmada support, confidence ve lift değerleri birlikte değerlendirilmiştir.
+
+
+\subsection{Segment Bazlı Apriori Bulguları}
+
+Apriori algoritması her müşteri segmenti için ayrı ayrı uygulanmıştır. Böylece farklı müşteri gruplarında ürün birlikteliklerinin değişip değişmediği incelenmiştir.
+
+\begin{table}[H]
+\centering
+\caption{Segment bazlı fatura/sepet sayıları}
+\label{tab:segment_sepet_full}
+\begin{tabular}{lr}
+\toprule
+\textbf{Segment} & \textbf{Fatura/Sepet Sayısı} \\
+\midrule
+En Değerli Sadık Müşteriler & 23.193 \\
+Orta Değerli Aktif Müşteriler & 9.604 \\
+Düşük Hacimli Müşteriler & 2.150 \\
+Pasif / Kaybedilmiş Müşteriler & 2.022 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bu tablo, segmentlerdeki toplam fatura/sepet sayısını göstermektedir. En Değerli Sadık Müşteriler en yüksek sepet sayısına sahipken Pasif / Kaybedilmiş Müşteriler en düşük sepet sayısına sahiptir. Bununla birlikte sepet sayısı tek başına güçlü birliktelik kuralı oluşmasını garanti etmemektedir; ürünlerin birlikte ve düzenli şekilde satın alınması da önemlidir.
+
+\begin{table}[H]
+\centering
+\caption{Segment bazlı Apriori analizinde top 50 sepet ve kural sayıları}
+\label{tab:segment_apriori}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Segment} & \textbf{Top 50 Sepet Sayısı} & \textbf{Kural Sayısı} \\
+\midrule
+En Değerli Sadık Müşteriler    & 16.703 & 79 \\
+Pasif / Kaybedilmiş Müşteriler &  1.231 & 13 \\
+Orta Değerli Aktif Müşteriler  &  7.008 & 18 \\
+Düşük Hacimli Müşteriler       &  1.333 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Segment bazlı analizde en fazla kural En Değerli Sadık Müşteriler segmentinde elde edilmiştir. Pasif / Kaybedilmiş Müşteriler ve Orta Değerli Aktif Müşteriler segmentlerinde de güçlü kurallar bulunmuştur. Düşük Hacimli Müşteriler segmentinde ise belirlenen support ve confidence eşiklerini aşan güçlü bir kural oluşmamıştır.
+
+Bu durum yalnızca sepet sayısının düşük olmasıyla açıklanamaz. Çünkü Pasif / Kaybedilmiş Müşteriler segmentinde top 50 sepet sayısı Düşük Hacimli Müşteriler segmentinden daha az olmasına rağmen güçlü kurallar elde edilmiştir. Bu nedenle Düşük Hacimli Müşteriler segmentinde güçlü kural oluşmaması, bu müşterilerin daha düzensiz ve daha az tekrarlayan ürün kombinasyonlarına sahip olmasıyla açıklanabilir. Sepet sayısı, ürün çeşitliliği ve ürün kombinasyonlarının tekrar düzeni birlikte değerlendirilmelidir.
+
+\begin{table}[H]
+\centering
+\caption{Segment bazlı öne çıkan birliktelik kuralları}
+\label{tab:segment_kurallar}
+\small
+\begin{tabular}{p{3.2cm}p{5.8cm}ccc}
+\toprule
+\textbf{Segment} & \textbf{En Güçlü Kural} & \textbf{Sup.} & \textbf{Conf.} & \textbf{Lift} \\
+\midrule
+En Değerli Sadık & SWEETHEART CERAMIC TRINKET BOX $\rightarrow$ STRAWBERRY CERAMIC TRINKET BOX & 0.0351 & 0.7094 & 9.5795 \\
+Pasif / Kaybedilmiş & SWEETHEART CERAMIC TRINKET BOX $\rightarrow$ STRAWBERRY CERAMIC TRINKET BOX & 0.0341 & 0.6885 & 8.4757 \\
+Orta Değerli Aktif & WOODEN PICTURE FRAME WHITE FINISH $\rightarrow$ WOODEN FRAME ANTIQUE WHITE & 0.0255 & 0.5474 & 11.3497 \\
+Düşük Hacimli & Güçlü kural bulunamadı & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Segment bazlı sonuçlar, tüm müşterilere tek bir genel öneri yapmanın yeterli olmadığını göstermektedir. Aynı ürün ilişkisi bazı segmentlerde güçlü görünürken bazı segmentlerde destek bulmayabilir. Bu nedenle müşteri segmentasyonu ile market sepeti analizinin birlikte kullanılması, daha hedefli kampanya ve ürün önerisi stratejileri geliştirmek açısından önemlidir.
+
+% =====================================================
+\section{İş Değeri ve Yorum}
+
+Bu çalışmanın temel iş değeri, satış verisinden müşteri grupları ve ürün ilişkileri çıkararak işletmeler için karar destek çıktıları üretmesidir. Segmentasyon sayesinde müşteriler aynı şekilde ele alınmak yerine davranışlarına göre farklı gruplara ayrılabilir.
+
+En Değerli Sadık Müşteriler için sadakat programları, özel indirimler ve kişiselleştirilmiş kampanyalar uygulanabilir. Orta Değerli Aktif Müşteriler için çapraz satış ve sepet büyütme stratejileri geliştirilebilir. Pasif / Kaybedilmiş Müşteriler için geri kazanım kampanyaları tasarlanabilir. Düşük Hacimli Müşteriler için ise ikinci alışverişi teşvik edecek başlangıç kampanyaları oluşturulabilir.
+
+Apriori analizi ürünler arasındaki ilişkileri ortaya koyduğu için kampanya paketleri, ürün öneri sistemleri ve raf/ürün yerleşimi gibi alanlarda kullanılabilir. Örneğin birlikte satın alınma eğilimi yüksek olan ürünler aynı kampanya altında sunulabilir veya çevrim içi alışveriş ekranında birbirine öneri olarak gösterilebilir.
+
+Sınıflandırıcı modellerin yüksek performansı, yeni müşterilerin mevcut davranış verileri üzerinden segmentlere atanabileceğini göstermektedir. Bu durum gerçek bir sistemde yeni müşteri geldikçe otomatik segment tahmini yapılabilmesine imkan sağlayabilir. Ancak bu sınıflandırma deneyi KMeans segmentlerini bağımsız olarak doğrulamaz; yalnızca mevcut segment yapısının davranışsal özellikler üzerinden ayırt edilebilir olduğunu ve pratik müşteri ataması için kullanılabileceğini gösterir.
+
+% =====================================================
+\section{Sonuç}
+
+Bu projede Online Retail II veri seti kullanılarak müşteri segmentasyonu, sınıflandırıcı model karşılaştırması ve Apriori tabanlı market sepeti analizi yapılmıştır. Veri temizleme ve özellik çıkarımı sonrasında müşteriler KMeans ile dört segmente ayrılmıştır. Segmentler; En Değerli Sadık Müşteriler, Orta Değerli Aktif Müşteriler, Pasif / Kaybedilmiş Müşteriler ve Düşük Hacimli Müşteriler olarak yorumlanmıştır.
+
+KMeans ile elde edilen segment etiketleri hedef değişken olarak kullanılarak Decision Tree, Random Forest ve KNN modelleri karşılaştırılmıştır. 10-fold stratified cross validation sonuçlarına göre en yüksek başarı KNN modeliyle elde edilmiştir. KNN modeli 0.9702 Accuracy ve 0.9706 Macro F1-score değerine ulaşmıştır. Random Forest modeli de oldukça yakın performans göstermiştir.
+
+Apriori analizi sonucunda özellikle benzer ürün aileleri arasında güçlü birliktelikler elde edilmiştir. Genel analizde seramik ürünler, metal sign ürünleri ve ahşap çerçeve ürünleri arasında yüksek lift değerlerine sahip kurallar bulunmuştur. Segment bazlı analiz ise ürün birlikteliklerinin müşteri gruplarına göre değişebileceğini göstermiştir.
+
+Genel olarak çalışma, veri madenciliği yöntemlerinin perakende verisi üzerinde müşteri davranışlarını anlamak, ürün ilişkilerini keşfetmek ve işletmeler için uygulanabilir karar destek çıktıları üretmek amacıyla kullanılabileceğini göstermektedir.
+
+% =====================================================
+\section{Sınırlılıklar}
+
+Bu çalışmada bazı sınırlılıklar bulunmaktadır. İlk olarak, müşteri segmentasyonu yalnızca veri setindeki işlem geçmişine dayanmaktadır; müşteri demografik bilgileri veya kampanya geçmişi gibi ek değişkenler kullanılmamıştır. İkinci olarak, Apriori analizi yorumlanabilirlik ve hesaplama maliyeti nedeniyle en sık görülen 50 ürün üzerinden yapılmıştır. Bu tercih, sık görülen ürünler için anlamlı kurallar üretmeyi sağlamış; ancak nadir ürünler arasındaki potansiyel birlikteliklerin analiz dışında kalmasına neden olmuştur.
+
+Üçüncü olarak, sınıflandırma deneyinde kullanılan hedef değişken doğrudan veri setinde bulunan gerçek bir sınıf etiketi değil, KMeans algoritması ile üretilen segment etiketidir. Bu nedenle elde edilen yüksek sınıflandırma başarıları, modelin bağımsız gerçek dünya etiketleri üzerindeki genelleme gücünü değil, oluşturulan segmentlerin davranışsal özellikler üzerinden ayrıştırılabilirliğini göstermektedir.
+
+% =====================================================
+\section{Gelecek Çalışmalar ve Gerçek Hayat Bağlantısı}
+
+Bu çalışma yalnızca ders kapsamında yapılan bir analiz olarak değil, gerçek hayatta geliştirilebilecek bir satış analitiği ve karar destek sistemi için temel oluşturabilecek bir proje olarak değerlendirilmiştir. Bu alanda benzer bir girişim fikri üzerinde çalışan bir arkadaşımla da fikir alışverişi yapılmış ve projenin ileride nasıl geliştirilebileceği üzerine bazı öneriler değerlendirilmiştir. Ben de bu süreçte özellikle veri analizi, müşteri segmentasyonu ve ürün birliktelikleri konularında destek sağlayarak çalışmanın gerçek hayattaki kullanım potansiyelini daha iyi anlamaya çalıştım.
+
+Gelecek çalışmalarda müşteri segmentlerinin zaman içindeki değişimi incelenebilir. Örneğin hangi müşterilerin Orta Değerli Aktif segmentten En Değerli Sadık Müşteriler segmentine geçtiği veya hangi müşterilerin zamanla pasifleştiği analiz edilebilir. Bunun için segment geçiş matrisi oluşturulabilir.
+
+Bir diğer geliştirme alanı zaman serisi analizidir. Aylık veya haftalık dönemlerde müşteri sayısı, satış hacmi, ürün talebi ve segment değişimleri izlenebilir. Böylece dönemsel müşteri kaybı, kampanya etkisi ve ürün talebindeki değişimler daha net analiz edilebilir.
+
+Bu çalışmada pasif müşteri yorumu Recency değişkenine dayanmaktadır. Gelecekte daha ayrıntılı bir churn analizi yapılarak müşterinin ne zaman kaybedildiği ve hangi davranışların müşteri kaybına yol açtığı incelenebilir.
+
+Birliktelik kuralı analizinde mevcut çalışma aynı sepet içinde birlikte satın alınan ürünleri incelemektedir. Gelecek çalışmalarda Sequential Pattern Mining yöntemleriyle ürünlerin satın alınma sırası analiz edilebilir. Böylece yalnızca hangi ürünlerin birlikte alındığı değil, hangi üründen sonra hangi ürünün alınma olasılığının arttığı da görülebilir.
+
+Son olarak, Apriori kurallarının güvenilirliğini test etmek için bootstrap yöntemiyle farklı örneklemlerde aynı kuralların tekrar edip etmediği incelenebilir. Ayrıca RFM skorlaması, PCA görselleştirmeleri ve daha gelişmiş müşteri yaşam döngüsü analizleriyle segmentlerin hem iş açısından hem de görsel olarak daha anlaşılır hale getirilmesi sağlanabilir.
+
+% =====================================================
+\section{Yapay Zeka Kullanım Beyanı}
+
+Bu raporun hazırlanması sürecinde yapay zeka araçlarından yardımcı araç olarak yararlanılmıştır. Yapay zeka desteği; metin düzenleme, rapor yapısını sadeleştirme, akademik dilin iyileştirilmesi ve bazı bölümlerin LaTeX formatına dönüştürülmesi amacıyla kullanılmıştır. Projenin problem tanımı, veri seti seçimi, deney kurulumu, kod çalışmaları, modelleme sonuçları ve sonuçların yorumlanması öğrenci tarafından yürütülmüştür.
+
+% =====================================================
+\section{Kaynakça}
+
+\begin{itemize}
+    \item Witten, I. H., Frank, E., Hall, M. A., Pal, C. J. \textit{Data Mining: Practical Machine Learning Tools and Techniques}. Morgan Kaufmann.
+    \item Han, J., Kamber, M., Pei, J. \textit{Data Mining: Concepts and Techniques}. Morgan Kaufmann.
+    \item Scikit-learn Documentation: \url{https://scikit-learn.org}
+    \item MLxtend Documentation: \url{https://rasbt.github.io/mlxtend/}
+    \item Online Retail II veri seti: Kaggle / UCI benzeri açık veri kaynakları üzerinden erişilebilen çevrim içi perakende satış veri seti.
+\end{itemize}
+
+\end{document}
